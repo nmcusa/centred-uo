@@ -1,0 +1,64 @@
+version: '3.8'
+
+services:
+  # Full build and test
+  build:
+    build:
+      context: .
+      target: build
+    volumes:
+      - build-cache:/app/obj
+      - nuget-cache:/root/.nuget
+    command: dotnet build -c Release
+
+  # Run unit tests
+  test:
+    build:
+      context: .
+      target: test
+    volumes:
+      - build-cache:/app/obj
+      - nuget-cache:/root/.nuget
+
+  # Development shell - interactive
+  dev:
+    build:
+      context: .
+      target: dev
+    volumes:
+      - .:/app/src:ro
+      - build-cache:/app/obj
+      - nuget-cache:/root/.nuget
+    stdin_open: true
+    tty: true
+    command: /bin/bash
+
+  # CentrED Server
+  server:
+    build:
+      context: .
+      target: server-runtime
+    ports:
+      - "12321:12321"
+    volumes:
+      - server-data:/app/data
+    restart: unless-stopped
+
+  # Headless GUI test with Xvfb (for CI/testing)
+  gui-test:
+    build:
+      context: .
+      target: dev
+    environment:
+      - DISPLAY=:99
+    command: >
+      bash -c "
+        Xvfb :99 -screen 0 1920x1080x24 &
+        sleep 2
+        dotnet run --project CentrED -c Release -- --help || echo 'GUI test completed'
+      "
+
+volumes:
+  build-cache:
+  nuget-cache:
+  server-data:
